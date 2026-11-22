@@ -166,3 +166,12 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+
+## Lettura dei documenti: markitdown prima di Anthropic
+
+Per leggere il contenuto di un documento (Word, Excel, PowerPoint, OpenDocument, HTML, RTF, EPUB, e anche PDF quando serve solo il testo) usa `markitdown` (`/usr/local/bin/markitdown <file>`, stampa Markdown) invece di parsarlo a mano. Nel codice che manda documenti all'API Anthropic, i formati che l'API non legge in modo nativo si convertono prima con `Unico\Core\Documents\MarkitdownConverter` (unico-core) e si manda il testo; PDF e immagini restano in visione (firme, timbri e scansioni non si leggono dal solo testo). Binario e limiti: `unico-core.documents.markitdown.*` (`MARKITDOWN_BINARY`, `MARKITDOWN_TIMEOUT`, `MARKITDOWN_MAX_CHARS`).
+
+## Lettura dei documenti (sharepoint:read-documents)
+- Si leggono solo i documenti **attivi**: quelli con `renewed_by`, `renewed_by_id` o `replaced_by_id` valorizzati sono vecchie versioni (già rinnovate o sostituite) e vanno saltati, anche se non hanno ancora una lettura.
+- Il tipo di un attestato di formazione segue le ore e l'ente letti dal documento (15h OAM, 30h IVASS...), non il nome del file.
+- Lettura a gradini nel core (markitdown, pdftotext, OCR, poi AI). L'AI serve per estrarre i dati, non per verificare le firme: i profili di questi documenti non hanno campi di firma, quindi un PDF con testo si legge con il modello economico sul testo e solo le scansioni illeggibili passano alla visione. Massimo 15 documenti per esecuzione, dopo ogni riscansione (ogni 7 ore).

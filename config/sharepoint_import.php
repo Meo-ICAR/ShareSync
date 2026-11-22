@@ -2,6 +2,9 @@
 
 return [
     'root' => '1 - COLLABORATORI ATTIVI',
+
+    // Lettura AI dei documenti dopo la riscansione (sharepoint:read-documents). Spenta se manca il credito Anthropic.
+    'read_documents' => (bool) env('SHAREPOINT_READ_DOCUMENTS', false),
     'employee_root' => '4 - DIPENDENTI RACES ISCRITTI IN OAM',
     'default_min_confidence' => 55,
     'rule_confidence' => 90,

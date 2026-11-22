@@ -2,7 +2,7 @@
 
 namespace App\Services\SharePoint;
 
-use Illuminate\Support\Facades\Http;
+use Unico\Core\Ai\AnthropicClient;
 
 class ClaudeClassifier implements AiClassifier
 {
@@ -25,14 +25,11 @@ class ClaudeClassifier implements AiClassifier
         Se nessun tipo è plausibile rispondi [].
         PROMPT;
 
-        $response = Http::withHeaders([
-            'x-api-key' => (string) config('services.anthropic.key'),
-            'anthropic-version' => '2023-06-01',
-        ])->timeout(60)->post('https://api.anthropic.com/v1/messages', [
+        $response = AnthropicClient::post((string) config('services.anthropic.key'), [
             'model' => config('services.anthropic.model'),
             'max_tokens' => 500,
             'messages' => [['role' => 'user', 'content' => $prompt]],
-        ]);
+        ], 'sharesync:classificazione', 60);
 
         $response->throw();
 
