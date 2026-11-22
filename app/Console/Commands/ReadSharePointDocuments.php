@@ -15,6 +15,7 @@ class ReadSharePointDocuments extends Command
     protected $signature = 'sharepoint:read-documents
                             {--commit : Legge con il lettore del core e scrive su documents/fornitori (altrimenti elenca soltanto)}
                             {--fornitore= : Solo i documenti di questo fornitore (id)}
+                            {--kind= : Solo i documenti di questo profilo (es. casellario, titolo_studio)}
                             {--limit=20 : Massimo di documenti letti per esecuzione}';
 
     protected $description = 'Legge i documenti attivi importati da SharePoint non ancora letti (PDF: markitdown, pdftotext, OCR, poi AI) e ne porta i dati su documento e produttore; salta le vecchie versioni (renewed_by, renewed_by_id o replaced_by_id valorizzati)';
@@ -33,7 +34,7 @@ class ReadSharePointDocuments extends Command
             ->whereNull('renewed_by')
             ->whereNull('renewed_by_id')
             ->whereNull('replaced_by_id')
-            ->whereHas('documentType', fn ($q) => $q->whereIn('ai_kind', self::KINDS))
+            ->whereHas('documentType', fn ($q) => $q->whereIn('ai_kind', $this->option('kind') ? [$this->option('kind')] : self::KINDS))
             ->whereDoesntHave('analyses', fn ($q) => $q->where('kind', 'extraction'))
             ->when($this->option('fornitore'), fn ($q, $id) => $q->where('documentable_id', $id))
             ->orderBy('id')
