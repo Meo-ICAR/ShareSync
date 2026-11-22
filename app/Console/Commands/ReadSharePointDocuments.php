@@ -91,7 +91,7 @@ class ReadSharePointDocuments extends Command
             // Regole locali e cache non usano l'AI: nessun consumo.
             $local = in_array($fields['_source'] ?? null, ['rules', 'cache'], true);
 
-            $document->analyses()->create([
+            $analysis = $document->analyses()->create([
                 'kind' => 'extraction', 'outcome' => 'passed', 'result' => ['fields' => $fields, 'api_calls' => $calls],
                 'operator_type' => $local ? 'procedural' : 'ai', 'operator_label' => $local ? $fields['_source'] : 'ai.'.($usage['model'] ?? 'reader'),
                 'ai_model' => $usage['model'] ?? null,
@@ -104,6 +104,15 @@ class ReadSharePointDocuments extends Command
                 $written = $applier->apply($document);
             } catch (Throwable $e) {
                 $this->warn("#{$document->id} lettura salvata ma dati non applicati (".$e::class.')');
+
+                continue;
+            }
+
+            // Il documento non sembra della persona a cui è collegato: non si scrive nulla e si segna da rivedere.
+            if ($applier->conflict !== null) {
+                $analysis->update(['outcome' => 'needs_review', 'error' => $applier->conflict]);
+                $this->warn("#{$document->id} da rivedere: {$applier->conflict}");
+                $done++;
 
                 continue;
             }
