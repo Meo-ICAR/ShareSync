@@ -88,13 +88,16 @@ class ReadSharePointDocuments extends Command
             $usage = $reader->lastUsage();
             $calls = $reader->lastCalls();
 
+            // Regole locali e cache non usano l'AI: nessun consumo.
+            $local = in_array($fields['_source'] ?? null, ['rules', 'cache'], true);
+
             $document->analyses()->create([
                 'kind' => 'extraction', 'outcome' => 'passed', 'result' => ['fields' => $fields, 'api_calls' => $calls],
-                'operator_type' => 'ai', 'operator_label' => 'ai.'.($usage['model'] ?? 'reader'),
+                'operator_type' => $local ? 'procedural' : 'ai', 'operator_label' => $local ? $fields['_source'] : 'ai.'.($usage['model'] ?? 'reader'),
                 'ai_model' => $usage['model'] ?? null,
                 'ai_input_tokens' => array_sum(array_column($calls, 'input_tokens')),
                 'ai_output_tokens' => array_sum(array_column($calls, 'output_tokens')),
-                'ai_cost' => $usage['cost'] ?? null,
+                'ai_cost' => $usage['cost'] ?? ($local ? 0 : null),
             ]);
 
             try {
