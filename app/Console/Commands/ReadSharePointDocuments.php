@@ -21,7 +21,7 @@ class ReadSharePointDocuments extends Command
     protected $description = 'Legge i documenti attivi importati da SharePoint non ancora letti (PDF: markitdown, pdftotext, OCR, poi AI) e ne porta i dati su documento e produttore; salta le vecchie versioni (renewed_by, renewed_by_id o replaced_by_id valorizzati)';
 
     /** Profili che ExtractionApplier sa applicare (le identità sono PDF con più documenti e non si applicano). */
-    private const KINDS = ['attestato_formazione', 'dichiarazione_onorabilita', 'casellario', 'contratto_agenzia', 'enasarco', 'visura_impresa', 'titolo_studio', 'certificato_residenza'];
+    private const KINDS = ['attestato_formazione', 'dichiarazione_onorabilita', 'casellario', 'contratto_agenzia', 'enasarco', 'visura_impresa', 'titolo_studio', 'certificato_residenza', 'campagna_lead'];
 
     public function handle(DocumentReader $reader, ExtractionApplier $applier): int
     {
