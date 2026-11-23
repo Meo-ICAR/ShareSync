@@ -205,7 +205,7 @@ class Clienti extends Model
         return $this
             ->belongsToMany(
                 OamCode::class,  // Il modello correlato
-                'unicooam.clienti_oam',  // La tabella pivot personalizzata
+                config('database.connections.mysql_unicooam.database').'.clienti_oam',  // La tabella pivot personalizzata (database della connessione, non un nome fisso)
                 'clienti_id',  // La chiave esterna di questa tabella nella pivot
                 'oam_code_id'  // La chiave esterna del modello correlato nella pivot
             )
