@@ -47,6 +47,14 @@ class DocumentImporter
                 continue;
             }
 
+            // File già importato, con tipo e data, e non modificato su SharePoint (stesso etag): niente nuova classificazione AI,
+            // che a ogni riscansione costava una chiamata per file già noto.
+            if ($this->isUnchanged($file)) {
+                $rows[] = $this->row($file, $collaborator, $match, $match->kind, null, 'exists');
+
+                continue;
+            }
+
             foreach ($this->classifier->classify($file->path) as $classification) {
                 $error = null;
                 try {
@@ -67,6 +75,26 @@ class DocumentImporter
         }
 
         return $rows;
+    }
+
+    /** Il file è già in documents con tipo e data di emissione, nessun record senza tipo, e l'etag coincide: nulla da riclassificare. */
+    private function isUnchanged(SharePointFile $file): bool
+    {
+        if ($file->etag === null) {
+            return false;
+        }
+
+        $docs = Document::withTrashed()
+            ->where('source_app', 'sharepoint')
+            ->where('app_id', $file->id)
+            ->get(['document_type_id', 'app_etag', 'emitted_at']);
+
+        return $docs->isNotEmpty()
+            && $docs->every(fn (Document $d): bool => $d->document_type_id !== null
+                && $d->emitted_at !== null
+                && $d->app_etag === $file->etag
+                // Stessa data di modifica del file: se SharePoint l'ha cambiata, il file va riletto.
+                && ($file->modifiedAt === null || $d->emitted_at->toDateString() === $file->modifiedAt->toDateString()));
     }
 
     private function store(SharePointFile $file, SubjectMatch $match, Classification $c): string
