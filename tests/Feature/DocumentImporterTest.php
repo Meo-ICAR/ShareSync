@@ -126,6 +126,56 @@ class DocumentImporterTest extends TestCase
         $this->assertSame(3, array_count_values(array_column($rows, 'action'))['exists']);
     }
 
+    private function localRecord(): Document
+    {
+        return Document::unguarded(fn () => Document::create([
+            'documentable_type' => 'fornitore',
+            'documentable_id' => (string) $this->fornitore->id,
+            'document_type_id' => 1,
+            'name' => 'Attestato ricevuto dalla segreteria',
+            'status' => 'caricato',
+            'source_app' => 'local',
+            'sync_status' => 'local',
+            'emitted_at' => '2026-02-01',
+        ]));
+    }
+
+    public function test_file_on_sharepoint_is_linked_to_the_local_record_of_a_configured_type(): void
+    {
+        config(['sharepoint_import.link_local_types' => ['Casellario Giudiziale']]);
+        $local = $this->localRecord();
+
+        $rows = $this->importer()->run('1 - COLLABORATORI ATTIVI', commit: true);
+
+        $local->refresh();
+        $this->assertSame('f2', $local->app_id);
+        $this->assertSame('sharepoint', $local->source_app);
+        $this->assertSame('synced', $local->sync_status);
+        $this->assertSame('e2', $local->app_etag);
+        $this->assertSame('caricato', $local->status->value, 'lo stato del documento non cambia');
+        $this->assertSame('2026-02-01', $local->emitted_at->toDateString(), 'la data di emissione registrata resta');
+        $this->assertTrue($local->metadata['linked_from_local']);
+        $this->assertSame('Rossi Mario/Casellar. Giudiz. e Carichi pendenti.pdf', $local->metadata['path']);
+        $this->assertSame(1, Document::where('document_type_id', 1)->count(), 'nessun secondo record per il tipo');
+        $this->assertSame(1, array_count_values(array_column($rows, 'action'))['linked']);
+
+        $again = $this->importer()->run('1 - COLLABORATORI ATTIVI', commit: true);
+        $this->assertSame(3, Document::count());
+        $this->assertArrayNotHasKey('linked', array_count_values(array_column($again, 'action')));
+    }
+
+    public function test_local_record_of_a_type_not_configured_is_left_alone(): void
+    {
+        config(['sharepoint_import.link_local_types' => []]);
+        $local = $this->localRecord();
+
+        $this->importer()->run('1 - COLLABORATORI ATTIVI', commit: true);
+
+        $this->assertSame('local', $local->fresh()->sync_status);
+        $this->assertNull($local->fresh()->app_id);
+        $this->assertSame(2, Document::where('document_type_id', 1)->count());
+    }
+
     public function test_existing_unrelated_documents_are_untouched(): void
     {
         $old = Document::create(['documentable_type' => 'fornitore', 'documentable_id' => 'x', 'name' => 'vecchio']);

@@ -30,6 +30,14 @@ return [
         ['Formazione 15h aggiornamento OAM ( se IVASS )', 'Formazione 30h aggiornamento OAM', 'ATTESTATO_FORMAZIONE'],
     ],
 
+    // Tipi (nome o `code`) di cui la segreteria registra il documento prima che il file sia su SharePoint (sync_status «local»).
+    // Quando il file compare su SharePoint, l'import lo abbina a quel record invece di crearne un altro.
+    'link_local_types' => [
+        'Formazione 15h aggiornamento OAM ( se IVASS )',
+        'Formazione 30h aggiornamento OAM',
+        'Formazione 30h aggiornamento IVASS',
+    ],
+
     // sharepoint:link-raccolte: come abbinare i file senza tipo, per raccolta. Gli istituti (clientis) non hanno documenti.
     //   client = tabella clients; societari = company / employee (cartella DIPENDENTI).
     'link_targets' => [

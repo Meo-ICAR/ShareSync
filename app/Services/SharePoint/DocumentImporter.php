@@ -3,6 +3,7 @@
 namespace App\Services\SharePoint;
 
 use App\Models\Document;
+use App\Models\DocumentType;
 use RuntimeException;
 use Throwable;
 use Unico\Core\Enums\DocumentStatus;
@@ -122,6 +123,25 @@ class DocumentImporter
 
         $attributes = $this->attributes($file, $match, $c);
 
+        // Attestato già registrato dalla segreteria ma ancora solo sul suo PC (record locale): il file trovato ora su SharePoint
+        // si abbina a quel record, non ne crea un secondo.
+        $local = $this->localRecordFor($match, $c);
+
+        if ($local !== null) {
+            $local->update([
+                'source_app' => 'sharepoint',
+                'sync_status' => 'synced',
+                'app_id' => $file->id,
+                'app_drive_id' => $attributes['app_drive_id'],
+                'app_etag' => $file->etag,
+                'document_url' => $attributes['document_url'] ?? $local->document_url,
+                'emitted_at' => $local->emitted_at ?? $file->modifiedAt,
+                'metadata' => array_merge((array) $local->metadata, array_diff_key($attributes['metadata'], ['needs_review' => 1]), ['linked_from_local' => true]),
+            ]);
+
+            return 'linked';
+        }
+
         // Un record importato in precedenza senza tipo viene ricollegato, non duplicato.
         if ($c->documentTypeId !== null) {
             $untyped = Document::where('source_app', 'sharepoint')
@@ -139,6 +159,32 @@ class DocumentImporter
         Document::create($attributes);
 
         return 'created';
+    }
+
+    /**
+     * Record locale (documento arrivato, file non ancora su SharePoint) dello stesso soggetto e tipo, solo per i tipi in
+     * `sharepoint_import.link_local_types`. Con più candidati si abbina il più vecchio.
+     */
+    private function localRecordFor(SubjectMatch $match, Classification $c): ?Document
+    {
+        if ($c->documentTypeId === null) {
+            return null;
+        }
+
+        $types = (array) config('sharepoint_import.link_local_types', []);
+
+        if ($types === [] || ! DocumentType::whereKey($c->documentTypeId)->where(fn ($q) => $q->whereIn('name', $types)->orWhereIn('code', $types))->exists()) {
+            return null;
+        }
+
+        return Document::where('documentable_type', $match->documentableType)
+            ->where('documentable_id', (string) $match->subject->id)
+            ->where('document_type_id', $c->documentTypeId)
+            ->where('sync_status', 'local')
+            ->where(fn ($q) => $q->whereNull('source_app')->orWhere('source_app', 'local'))
+            ->whereNull('app_id')
+            ->orderBy('id')
+            ->first();
     }
 
     private function matchSubject(string $folderName, string $subjectType): SubjectMatch
