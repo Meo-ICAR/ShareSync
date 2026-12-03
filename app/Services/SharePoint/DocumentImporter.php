@@ -56,6 +56,13 @@ class DocumentImporter
                 continue;
             }
 
+            // File non noto per ID SharePoint ma già presente per lo stesso soggetto con lo stesso nome (importato in altro modo): non si duplica.
+            if ($this->existsByName($file, $match)) {
+                $rows[] = $this->row($file, $collaborator, $match, $match->kind, null, 'exists_by_name');
+
+                continue;
+            }
+
             foreach ($this->classifier->classify($file->path) as $classification) {
                 $error = null;
                 try {
@@ -96,6 +103,17 @@ class DocumentImporter
                 && $d->app_etag === $file->etag
                 // Stessa data di modifica del file: se SharePoint l'ha cambiata, il file va riletto.
                 && ($file->modifiedAt === null || $d->emitted_at->toDateString() === $file->modifiedAt->toDateString()));
+    }
+
+    /** Stesso soggetto e stesso nome file di un documento già classificato (anche eliminato): il file è già noto, qualunque sia l'ID SharePoint. */
+    private function existsByName(SharePointFile $file, SubjectMatch $match): bool
+    {
+        return Document::withTrashed()
+            ->where('documentable_type', $match->documentableType)
+            ->where('documentable_id', $match->subject->id)
+            ->where('name', $file->name)
+            ->whereNotNull('document_type_id')
+            ->exists();
     }
 
     private function store(SharePointFile $file, SubjectMatch $match, Classification $c): string
