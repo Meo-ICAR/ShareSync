@@ -26,11 +26,10 @@ class DocumentClassifier
     public function classify(string $relativePath, bool $useFolderHints = true): array
     {
         $segments = explode('/', $relativePath);
-        $fileName = pathinfo((string) end($segments), PATHINFO_FILENAME);
         $folderNo = $useFolderHints && count($segments) >= 3 && preg_match('/^(\d+)\s*-/', $segments[1], $m) ? (int) $m[1] : null;
 
         // Le regex valgono su tutti i tipi; l'hint di cartella restringe solo i candidati dell'AI.
-        $hits = $this->types()->filter(fn ($t) => $this->matches($t->regex, $fileName))->values();
+        $hits = $this->matchByName($relativePath);
         $candidates = $this->candidatesFor($folderNo);
 
         if ($hits->count() === 1) {
@@ -38,6 +37,31 @@ class DocumentClassifier
         }
 
         return $this->classifyWithAi($relativePath, $hits->isNotEmpty() ? $hits : $candidates);
+    }
+
+    /**
+     * Tipi la cui regex corrisponde al nome del file, senza AI.
+     *
+     * @return Collection<int, DocumentType>
+     */
+    public function matchByName(string $relativePath): Collection
+    {
+        $segments = explode('/', $relativePath);
+        $fileName = pathinfo((string) end($segments), PATHINFO_FILENAME);
+
+        return $this->types()->filter(fn ($t) => $this->matches($t->regex, $fileName))->values();
+    }
+
+    /**
+     * Tipi la cui regex corrisponde al testo di un documento (per i fascicoli che ne raccolgono più d'uno).
+     *
+     * @return Collection<int, DocumentType>
+     */
+    public function matchText(string $text): Collection
+    {
+        $text = mb_substr($text, 0, 200000);
+
+        return $this->types()->filter(fn ($t) => $this->matches($t->regex, $text))->values();
     }
 
     /** @return Collection<int, DocumentType> */

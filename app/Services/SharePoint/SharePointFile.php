@@ -14,5 +14,6 @@ final class SharePointFile
         public readonly ?string $webUrl,
         public readonly int $size,
         public readonly ?Carbon $modifiedAt = null,
+        public readonly ?string $contentHash = null,
     ) {}
 }

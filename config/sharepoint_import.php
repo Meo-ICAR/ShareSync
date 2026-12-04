@@ -10,6 +10,13 @@ return [
     'rule_confidence' => 90,
     'fuzzy_threshold' => 85,
 
+    // sharepoint:import-client-media: raccolta MediaAiSync del sito docPratiche, una cartella per cliente («CF o P.IVA - SCxxxxxx - Nome»).
+    'client_media' => [
+        'drive_id' => env('SHARE_MEDIA_DRIVE_ID', 'b!rCIJED-LZEKEoXcec1Fv1hy1z2vyZzVIoBfXgZU-UbdmHNBgJS2gTZ-xvAk_LjPY'),
+        'folder_id' => env('SHARE_MEDIA_FOLDER_ID', '01S5CQTE6PLAQQPYVYMFD3I6NFS3SHTATH'),
+        'raccolta' => 'MediaAiSync',
+    ],
+
     // sharepoint:scan-raccolte ignora i file con una cartella che corrisponde (storico).
     'scan_exclude_folders' => '/cessat|recedut|componenti cda/i',
 

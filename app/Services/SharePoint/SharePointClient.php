@@ -11,6 +11,8 @@ class SharePointClient
 {
     private ?string $token = null;
 
+    private ?int $tokenExpiresAt = null;
+
     private string $driveId;
 
     public function __construct(?string $driveId = null)
@@ -25,7 +27,8 @@ class SharePointClient
 
     public function token(): string
     {
-        if ($this->token !== null) {
+        // Il token Graph dura circa un'ora: si rinnova prima della scadenza, altrimenti le scansioni lunghe finiscono in 401.
+        if ($this->token !== null && ($this->tokenExpiresAt ?? PHP_INT_MAX) > now()->timestamp) {
             return $this->token;
         }
 
@@ -40,6 +43,8 @@ class SharePointClient
         if ($response->failed()) {
             throw new RuntimeException("Errore token SharePoint (HTTP {$response->status()})");
         }
+
+        $this->tokenExpiresAt = now()->timestamp + max(60, (int) $response->json('expires_in', 3600) - 300);
 
         return $this->token = (string) $response->json('access_token');
     }
@@ -61,6 +66,17 @@ class SharePointClient
         $modified = $response->json('lastModifiedDateTime');
 
         return $modified !== null ? Carbon::parse($modified) : null;
+    }
+
+    /** Scarica il contenuto di un file del drive nel percorso locale indicato. */
+    public function downloadTo(string $itemId, string $path): void
+    {
+        $response = Http::withToken($this->token())->timeout(300)->sink($path)
+            ->get("https://graph.microsoft.com/v1.0/drives/{$this->driveId}/items/{$itemId}/content");
+
+        if ($response->failed()) {
+            throw new RuntimeException("Errore download elemento {$itemId} (HTTP {$response->status()})");
+        }
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -115,6 +131,7 @@ class SharePointClient
                     webUrl: $item['webUrl'] ?? null,
                     size: (int) ($item['size'] ?? 0),
                     modifiedAt: isset($item['lastModifiedDateTime']) ? Carbon::parse($item['lastModifiedDateTime']) : null,
+                    contentHash: $item['file']['hashes']['quickXorHash'] ?? $item['file']['hashes']['sha1Hash'] ?? null,
                 );
             }
         }
