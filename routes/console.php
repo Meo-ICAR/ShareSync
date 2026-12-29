@@ -19,3 +19,13 @@ Schedule::command('sharepoint:realign --commit')
             Artisan::call('sharepoint:read-documents', ['--commit' => true, '--limit' => 15]);
         }
     });
+
+// Ogni notte alle 03:00 (ora di Roma): import dei documenti per cliente di MediaAiSync, poi lettura con le regex dei documenti
+// delle pratiche in lavorazione (deliberate, non erogate). Nessuna AI: i campi vuoti di pratiches e clients vengono compilati e nulla viene sovrascritto.
+Schedule::command('sharepoint:import-client-media --commit')
+    ->dailyAt('03:00')
+    ->timezone('Europe/Rome')
+    ->withoutOverlapping()
+    ->then(function () {
+        Artisan::call('sharepoint:read-practice-documents', ['--commit' => true]);
+    });
